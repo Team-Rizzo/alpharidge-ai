@@ -8,7 +8,7 @@ import pytest
 
 from alpharidge_ai.schema import Claim, confirm_claim
 from alpharidge_ai.verify.check import (
-    check_claim, check_scoop, pick_quote, quote_problem,
+    check_claim, check_scoop, loose_span, pick_quote, quote_problem,
 )
 from alpharidge_ai.verify.content_extractor import ContentExtractor
 from alpharidge_ai.verify.fetch import FetchConfig, FetchedPage, read_page
@@ -439,3 +439,57 @@ def test_a_breakthrough_names_an_organisation_and_a_listed_kind(monkeypatch):
     assert check_claim(bt("Acme Labs"), page(text), RECEIVED).reason != "not_an_event"
     # Other types are not touched.
     assert check_claim(claim(), page(DEAL), RECEIVED).reason != "not_an_event"
+
+
+ES = ("Madrid, 13 oct. Acme Inc. ha acordado comprar Beta Systems por 1.200 millones de dólares, "
+      "según un comunicado conjunto de las dos empresas. La operación se cerrará el próximo año, "
+      "y ambas compañías esperan la aprobación de los reguladores europeos en los próximos meses.")
+ES_QUOTE = ("Acme Inc. ha acordado comprar Beta Systems por 1.200 millones de dólares, según un "
+            "comunicado conjunto de las dos empresas.")
+ES_EN = "Acme Inc. has agreed to buy Beta Systems for $1.2 billion, according to a joint statement."
+ZH = ("（中央社記者台北13日電）艾克米公司宣布以12億美元收購貝塔系統公司，交易預計明年完成。"
+      "雙方表示，這項交易仍須經過主管機關核准，預計將在明年上半年正式完成合併程序。\n"
+      "相關新聞\n艾克米公司宣布以12億美元收購貝塔系統公司 交易預計明年完成\n")
+ZH_QUOTE = "艾克米公司宣布以12億美元收購貝塔系統公司，交易預計明年完成。"
+
+
+def foreign_claim(**kw):
+    return claim(**{"quote": ES_QUOTE, "quote_en": ES_EN, **kw})
+
+
+def test_a_scoop_page_in_another_language_leaves_names_and_figures_to_the_judge():
+    got = check_scoop(foreign_claim(), page(ES), RECEIVED)
+    assert got.passed and not got.unread and len(got.spans) == 1
+    assert check_claim(foreign_claim(), page(ES), RECEIVED).reason == "language"
+
+
+@pytest.mark.parametrize("kw,detail", [
+    ({"quote_en": None}, {"quote": "no_translation"}),
+    ({"quote": "Acme Inc. ha acordado vender Beta Systems a un fondo de inversión."},
+     {"quote": "not_on_page"}),
+])
+def test_a_foreign_scoop_needs_its_quote_on_the_page_and_in_english(kw, detail):
+    got = check_scoop(foreign_claim(**kw), page(ES), RECEIVED)
+    assert (got.passed, got.detail) == (False, detail)
+
+
+def test_a_foreign_quote_is_whole_sentences_not_a_headline_in_a_list():
+    assert loose_span(ZH_QUOTE, ZH) is not None
+    assert loose_span("艾克米公司宣布以12億美元收購貝塔系統公司 交易預計明年完成", ZH) is None
+    assert loose_span("12億美元收購貝塔系統公司，交易預計明年完成。", ZH) is None
+    assert loose_span("comprar Beta Systems por 1.200 millones de dólares, según un comunicado "
+                      "conjunto de las dos empresas.", ES) is None
+
+
+def test_a_foreign_scoop_counts_a_day_read_from_its_text_from_its_earliest_start():
+    day = datetime(2026, 10, 13, tzinfo=timezone.utc)
+    zh = foreign_claim(quote=ZH_QUOTE, quote_en=ES_EN)
+    got = page(ZH, published=day, date_inferred=True)
+    assert check_scoop(zh, got, day - timedelta(hours=10)).passed
+    assert check_scoop(zh, got, day - timedelta(hours=15)).reason == "pre_published"
+    assert check_claim(zh, got, RECEIVED).reason == "language"
+
+
+def test_a_confirm_claim_drops_the_translation():
+    found = confirm_claim(foreign_claim(), "https://wire.example.com/acme", DEAL, DEAL)
+    assert found.quote == DEAL and found.quote_en is None

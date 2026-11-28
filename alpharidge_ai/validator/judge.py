@@ -22,7 +22,7 @@ from alpharidge_ai.schema import Claim, confirm_claim, judged, kind_key
 from alpharidge_ai.schema.hashing import canonical_json
 from alpharidge_ai.validator.reverify import fetch_config
 from alpharidge_ai.schema.types import value_rules
-from alpharidge_ai.verify.check import check_claim
+from alpharidge_ai.verify.check import check_claim, check_scoop
 from alpharidge_ai.verify.release import page_release
 from alpharidge_ai.verify.dates import parse_datetime
 from alpharidge_ai.verify.fetch import Fetcher, Paced
@@ -245,7 +245,8 @@ class JudgeWorker:
             return f"unreachable:{page.reason}:{page.blocked_by or page.status or '-'}:{host}"
         claim = claim_of(item, page.text)
         at = parse_datetime(item.get("at"))
-        result = check_claim(claim, page, at) if claim is not None and at else None
+        check = check_scoop if item.get("scoop") else check_claim
+        result = check(claim, page, at) if claim is not None and at else None
         passed = bool(result and result.passed)
         answers: dict = {}
         seen = (key, page.content_hash)

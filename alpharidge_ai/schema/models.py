@@ -69,6 +69,8 @@ class Claim(_Model):
     # The page's own sentence (or two in a row) that states the event, as its visible text
     # writes it.
     quote: Optional[str] = Field(None, min_length=QUOTE_MIN, max_length=QUOTE_MAX)
+    # The quote in English, when the page is in another language.
+    quote_en: Optional[str] = Field(None, min_length=QUOTE_MIN, max_length=2 * QUOTE_MAX)
     # The event a fact or stage claim attaches to, and any official identifier.
     event_id: Optional[str] = Field(None, max_length=64)
     hard_id: Optional[str] = Field(None, max_length=128)
@@ -201,7 +203,7 @@ def confirm_claim(claim: Claim, url: str, quote: Optional[str], page_text: str,
     claim = renamed(claim, page_text, names)
     drop = set(unstated_figures(claim, page_text))
     body = claim.model_dump(mode="json")
-    body.update(source_url=url, quote=quote)
+    body.update(source_url=url, quote=quote, quote_en=None)
     facts = list(body["facts"])
     for f in body["facts"]:
         if f["field"] in drop:

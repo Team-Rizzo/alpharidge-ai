@@ -273,3 +273,17 @@ def test_answers_combine_by_the_mean_of_each_probability():
                                {"answers": {}, "fixed_check": {"passed": False}}], c)
     assert (failed["outcome"], failed["reason"]) == ("reject", "fixed_check")
     assert failed["scores"] == combine.combined([{**ok, "answers": a}], c)["scores"]
+
+
+def test_a_translated_quote_is_shown_after_the_page_and_must_be_faithful():
+    en = "Acme agreed on Tuesday to buy Beta Systems for $1.2 billion."
+    c = claim(quote_en=en)
+    state = prompt.judge_state(c, TEXT, "2026-10-13T12:00:00Z")
+    assert state[-1].endswith(f'"{en}"') and "claimant" in state[-1]
+    assert "translation" in prompt.judge_questions(c)[0]
+    assert "translation" not in prompt.judge_questions(claim())[0]
+    assert len(prompt.judge_state(claim(), TEXT, None)) == 2
+    for choice, p, band, outcome in (("faithful", 0.9, "yes", "pass"),
+                                     ("unfaithful", 0.05, "no", "reject")):
+        got = verdict_of(model_answers(translation=pick(choice, faithful=p)), c)
+        assert (got["answers"]["translation"], got["outcome"]) == (band, outcome)
