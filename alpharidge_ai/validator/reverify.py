@@ -198,7 +198,7 @@ def stored_confirm(claim: Claim, confirm: dict) -> Optional[Claim]:
         found = Claim.model_validate(confirm["claim"])
     except (KeyError, TypeError, ValueError):
         return None
-    rest = {"source_url", "quote", "facts", "actors"}
+    rest = {"source_url", "quote", "quote_en", "facts", "actors"}
     same = (found.model_dump(mode="json", exclude=rest) == claim.model_dump(mode="json", exclude=rest)
             and found.source_url == confirm.get("url") and found.quote == confirm.get("quote")
             and _renamed_only(found, claim))

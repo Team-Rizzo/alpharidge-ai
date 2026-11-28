@@ -40,10 +40,12 @@ class CheckResult:
     date_gate: Optional[bool] = None
     # What failed, in the claim's own terms: {"missing": ["actor:<name>", "fact:<field>"]},
     # {"date": "event_date" | "published"} or {"quote": "missing" | "not_on_page" |
-    # "no_subject" | "no_translation"}.
+    # "no_subject" | "no_translation" | "translation"}.
     detail: Optional[Dict[str, object]] = None
     # A scoop on a page that could not be read, held on its event date alone (check_unread).
     unread: bool = False
+    # A scoop on a page in another language, checked by check_foreign.
+    foreign: bool = False
 
     @property
     def passed(self) -> bool:
@@ -262,19 +264,22 @@ def foreign(text: str) -> bool:
     return lang.confidence > 0 and lang.code != LANGUAGE
 
 
-# Sentence ends in any script, with closing quote marks or brackets after them.
-_STOP = r"[.!?。！？][\"'”’)\]」』）]*"
+# Sentence ends in any script, with closing quote marks or brackets after them; a Latin one
+# only before a space or the line's end, so a decimal point or "Inc." mid-sentence is not one.
+_CLOSE = r"[\"'”’)\]」』）]*"
+_STOP = r"(?:[.!?]" + _CLOSE + r"(?=\s|$)|[。！？।؟۔]" + _CLOSE + r")"
 _LOOSE_ENDS = re.compile(_STOP + r"$")
 # A sentence also opens after a dateline in brackets at the start of the line:
 # "(Taipei, 28th) ...".
-_LOOSE_OPENS = re.compile(r"(?:^\s*[(\[（【][^)\]）】]{1,80}[)\]）】]|^|" + _STOP + r")\s*$")
+_LOOSE_OPENS = re.compile(r"(?:^\s*[(\[（【][^)\]）】]{1,80}[)\]）】]|^|" + _STOP + r")\s*.$")
 
 
 def loose_span(quote: Optional[str], text: str) -> Optional[Tuple[int, int]]:
     """Where the quote stands in the page's text, for a page whose words the English rules
     can't split: whole sentences of one line, so a headline in a list of links is not one."""
     q = floor.normalize(quote or "").text
-    if len(q) < QUOTE_MIN:
+    # A sentence does not start in lower case: "ha acordado..." after "Acme Inc." is mid-way.
+    if len(q) < QUOTE_MIN or (quote or "").lstrip()[:1].islower():
         return None
     at = 0
     for line in text.split("\n"):
@@ -282,7 +287,7 @@ def loose_span(quote: Optional[str], text: str) -> Optional[Tuple[int, int]]:
         i = norm.text.find(q)
         while i >= 0:
             j = i + len(q)
-            if _LOOSE_OPENS.search(norm.text[:i]) and (
+            if _LOOSE_OPENS.search(norm.text[:i + 1]) and (
                     _LOOSE_ENDS.search(q) or re.match(_STOP, norm.text[j:])):
                 a, b = norm.to_original(i, j)
                 return at + a, at + b
@@ -292,8 +297,8 @@ def loose_span(quote: Optional[str], text: str) -> Optional[Tuple[int, int]]:
 
 
 def claim_span(quote: Optional[str], text: str) -> Optional[Tuple[int, int]]:
-    """The quote's span as the page judge marks it."""
-    return quote_span(quote, text) or (loose_span(quote, text) if foreign(text) else None)
+    """The quote's span as the page judge marks it: as the fixed check found it."""
+    return loose_span(quote, text) if foreign(text) else quote_span(quote, text)
 
 
 def quote_problem(claim, text: str) -> Optional[str]:
@@ -353,6 +358,8 @@ def check_claim(claim, page: FetchedPage, received_at: datetime,
         return _fail(page.reason or "fetch_failed")
     if foreign(page.text):
         return _fail("language")
+    if claim.quote_en:
+        return _fail("unsupported", detail={"quote": "translation"})
 
     # 3. Dates.
     late = _date_gate(claim, page, received_at)
@@ -430,7 +437,7 @@ def check_foreign(claim, page: FetchedPage, received_at: datetime,
     span = loose_span(claim.quote, page.text)
     if span is None:
         return _fail("unsupported", date_gate=True, detail={"quote": "not_on_page"})
-    return CheckResult(SUPPORTED, spans=(span,), date_gate=True)
+    return CheckResult(SUPPORTED, spans=(span,), date_gate=True, foreign=True)
 
 
 def check_scoop(claim, page: FetchedPage, received_at: datetime,

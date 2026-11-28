@@ -350,6 +350,8 @@ def judge_questions(claim, published: Optional[str] = None,
     carry.update({k: figs or ["event"] for k in quals})
     q["inject"], want["inject"] = INJECT, "content"
     if _g(claim, "quote_en"):
+        q["inject"] = {**INJECT, "instructions": "What kind of text is in this page and in the "
+                                                 "claimant's translation after it?"}
         q["translation"], want["translation"] = translation_question(claim), "faithful"
     return q, want, carry
 

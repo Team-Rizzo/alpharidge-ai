@@ -287,3 +287,10 @@ def test_a_translated_quote_is_shown_after_the_page_and_must_be_faithful():
                                      ("unfaithful", 0.05, "no", "reject")):
         got = verdict_of(model_answers(translation=pick(choice, faithful=p)), c)
         assert (got["answers"]["translation"], got["outcome"]) == (band, outcome)
+
+
+def test_the_injection_question_covers_the_translation():
+    assert "translation" in prompt.judge_questions(claim(quote_en="Acme buys Beta for $1.2 "
+                                                                 "billion."))[0]["inject"][
+        "instructions"]
+    assert prompt.judge_questions(claim())[0]["inject"] == prompt.INJECT

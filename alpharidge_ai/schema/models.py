@@ -20,6 +20,8 @@ NAME_MAX, TEXT_MAX = 80, 120
 # amounts and times.
 _NAME = re.compile(r"(?:[^\W_]|[ .,'’\"“”&()/+–-])+")
 _TEXT = re.compile(r"(?:[^\W_]|[ .,'’\"“”&()/+–:$%€£¥-])+")
+# One line of prose, with no quote marks or brackets that could pose as the judge's own text.
+_TRANSLATION = re.compile(r"[^\n\r\"“”\[\]<>{}]+")
 _UNITS = frozenset(u.value for u in NumericUnit)
 
 
@@ -126,6 +128,8 @@ def text_problem(claim: Claim) -> Optional[str]:
                 _is(_NAME, f.value, NAME_MAX) if f.field in names else
                 _is(_TEXT, f.value, TEXT_MAX)):
             return "fact"
+    if claim.quote_en is not None and not _TRANSLATION.fullmatch(claim.quote_en):
+        return "quote_en"
     return None
 
 

@@ -479,6 +479,12 @@ def test_a_foreign_quote_is_whole_sentences_not_a_headline_in_a_list():
     assert loose_span("12億美元收購貝塔系統公司，交易預計明年完成。", ZH) is None
     assert loose_span("comprar Beta Systems por 1.200 millones de dólares, según un comunicado "
                       "conjunto de las dos empresas.", ES) is None
+    # A decimal point or an abbreviation's stop is not a sentence end.
+    assert loose_span("200 millones de dólares, según un comunicado conjunto de las dos "
+                      "empresas.", ES) is None
+    assert loose_span("Acme Inc. ha acordado comprar Beta Systems por 1.200", ES) is None
+    hi = "मुंबई। ऐक्मे ने बीटा सिस्टम्स को 1.2 अरब डॉलर में खरीदने का समझौता किया। सौदा अगले साल पूरा होगा।"
+    assert loose_span("ऐक्मे ने बीटा सिस्टम्स को 1.2 अरब डॉलर में खरीदने का समझौता किया।", hi)
 
 
 def test_a_foreign_scoop_counts_a_day_read_from_its_text_from_its_earliest_start():
@@ -493,3 +499,18 @@ def test_a_foreign_scoop_counts_a_day_read_from_its_text_from_its_earliest_start
 def test_a_confirm_claim_drops_the_translation():
     found = confirm_claim(foreign_claim(), "https://wire.example.com/acme", DEAL, DEAL)
     assert found.quote == DEAL and found.quote_en is None
+
+
+def test_a_translation_on_an_english_page_fails_the_check():
+    got = check_claim(claim(quote_en=ES_EN), page(SAVED), RECEIVED)
+    assert (got.passed, got.detail) == (False, {"quote": "translation"})
+    assert check_scoop(foreign_claim(), page(ES), RECEIVED).foreign
+
+
+def test_a_foreign_scoops_confirm_record_matches_its_signed_claim():
+    from alpharidge_ai.validator.reverify import stored_confirm
+    held = foreign_claim()
+    found = confirm_claim(held, "https://wire.example.com/acme", DEAL, DEAL)
+    record = {"claim": found.model_dump(mode="json"), "url": "https://wire.example.com/acme",
+              "quote": DEAL}
+    assert stored_confirm(held, record) == found
