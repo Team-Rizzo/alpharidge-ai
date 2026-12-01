@@ -81,7 +81,7 @@ MINER_STATE_PATH = os.getenv("MINER_STATE_PATH", "")
 # Shared by every validator, so not settings.
 BURN_UID = 189
 # The API attestation pubkey (sr25519 ss58). Public by design.
-API_ATTESTATION_PUBKEY = "5DqYRNaJ9FJ2cuJTFxbU5HDLeeotpgj6Zgkrkw4RgS6SA4nf"
+API_ATTESTATION_PUBKEY = "5F4fYTjoCeJnAS3YNcGUn2ivahmWffCyf8Q693YCgccCvGSU"
 
 # --mock only: blocks follow the wall clock (0 keeps the chain still), and these hotkeys
 # are registered in order from uid 1 instead of placeholder miners.

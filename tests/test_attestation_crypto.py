@@ -42,5 +42,5 @@ def test_shared_values_ignore_the_environment(monkeypatch):
     for name in ("API_ATTESTATION_PUBKEY", "BLOCK_LENGTH", "BURN_UID"):
         monkeypatch.setenv(name, "7")
     importlib.reload(config)
-    assert config.API_ATTESTATION_PUBKEY == "5DqYRNaJ9FJ2cuJTFxbU5HDLeeotpgj6Zgkrkw4RgS6SA4nf"
+    assert config.API_ATTESTATION_PUBKEY == "5F4fYTjoCeJnAS3YNcGUn2ivahmWffCyf8Q693YCgccCvGSU"
     assert (config.BLOCK_LENGTH, config.BURN_UID) == (100, 189)
