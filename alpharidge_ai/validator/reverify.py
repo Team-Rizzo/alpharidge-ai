@@ -153,7 +153,11 @@ def panel_problem(record: dict, claim_id, claim: Claim, judges, kind: str = "cla
                 or b.get("as") != want):
             return "post_mismatch"
     expected = combined(bodies, claim, record.get("filing"))
-    return None if all(record.get(k) == v for k, v in expected.items()) else "verdict_mismatch"
+    # The prompt version names the wording the record was judged under, not the verdict; a
+    # value field the bodies do not give must be absent.
+    same = all(record.get(k) == v for k, v in expected.items() if k != "prompt_version")
+    extra = any(k in record and k not in expected for k in ("release", "pay_tier"))
+    return None if same and not extra else "verdict_mismatch"
 
 
 async def filing_problem(record: dict, claim: Claim, fetcher) -> Optional[str]:

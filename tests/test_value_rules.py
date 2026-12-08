@@ -130,3 +130,54 @@ def test_judges_name_the_release_only_under_the_value_table():
     assert b'"release":"prnewswire"' in verdict_body(item, launch(), "h", {}, True, None, Page())
     confirm = {**item, "kind": "confirm"}
     assert b'"release"' not in verdict_body(confirm, launch(), "h", {}, True, None, Page())
+
+
+def test_a_release_heading_marks_a_release():
+    assert dateline_wire("EX-99.1 Exhibit 99.1 FOR IMMEDIATE RELEASE Acme Inc. today") == "release"
+
+
+def test_release_credits_in_other_forms_and_bad_markup():
+    assert wire_credit('<script type="application/ld+json">{"author": "PR Newswire"}</script>'
+                       ) == "prnewswire"
+    assert wire_credit(ld("Cision PR Newswire")) == "prnewswire"
+    assert wire_credit(ld("GlobeNewswire, Inc.")) == "globenewswire"
+    assert wire_credit('<script type="application/ld+json">{"author": {"name": "x", '
+                       '"url": "http://[bad"}}</script>') is None
+    assert dateline_wire("NEW YORK, Dec. 4, 2026 /PRNewswire-FirstCall/ -- Acme") == "prnewswire"
+
+
+def test_a_site_named_like_an_ir_host_is_not_a_release():
+    news = launch(source_url="https://www.investors.com/news/technology/acme-widget/")
+    assert combine.combined([{**OK, "release": None, "answers": answers()}],
+                            news)["outcome"] == "pass"
+    ir = launch(source_url="https://investors.acme.com/news/acme-widget")
+    assert combine.combined([{**OK, "release": None, "answers": answers()}],
+                            ir)["reason"] == "release_source"
+
+
+def test_a_claim_on_a_results_release_keeps_its_own_tier():
+    layoffs = launch(event_type="layoffs", headline="Acme cuts 500 jobs",
+                     facts=[{"field": "jobs_cut", "value": 500}],
+                     quote="Acme Inc. said on Thursday it will cut 500 jobs.")
+    rec = combine.combined([{**OK, "release": None,
+                             "answers": answers(kind=pick("earnings", earnings=0.9))}], layoffs)
+    assert "pay_tier" not in rec
+
+
+def test_reverify_ignores_the_prompt_version_and_refuses_value_fields_the_bodies_lack(
+        monkeypatch):
+    import json
+    c = launch()
+    bodies = [{**OK, "key": "k", "claim_id": "1", "as": "product_launch", "release": None,
+               "answers": answers()}]
+    rec = {**combine.combined(bodies, c), "posts": [
+        {"validator": "v1", "body": json.dumps(bodies[0])}]}
+    monkeypatch.setattr(reverify, "post_signed", lambda p: True)
+    assert reverify.panel_problem(rec, "1", c, {"v1"}) is None
+    assert reverify.panel_problem({**rec, "prompt_version": "v18"}, "1", c, {"v1"}) is None
+    old = [{k: v for k, v in bodies[0].items() if k != "release"}]
+    plain = {**combine.combined(old, c), "posts": [{"validator": "v1",
+                                                     "body": json.dumps(old[0])}]}
+    assert reverify.panel_problem(plain, "1", c, {"v1"}) is None
+    assert reverify.panel_problem({**plain, "pay_tier": "low"}, "1", c,
+                                  {"v1"}) == "verdict_mismatch"

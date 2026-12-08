@@ -197,12 +197,14 @@ def lead_pay(received) -> bool:
     return pay_table(_ms(received)) in LEAD_TABLES
 
 
-def official_release(url: Optional[str]) -> bool:
-    """A release wire or investor-relations page."""
+def official_release(url: Optional[str], ir_min_labels: int = 1) -> bool:
+    """A release wire or investor-relations page; an `ir.`-style host counts from
+    `ir_min_labels` labels (3 keeps a site named like one, investors.com, out)."""
     parts = urlsplit(url or "")
     labels = (parts.hostname or "").lower().removeprefix("www.").split(".")
     path = parts.path.lower()
-    return bool(WIRE_NAMES.intersection(labels) or labels[0] in IR_HOST_LABELS
+    return bool(WIRE_NAMES.intersection(labels)
+                or (labels[0] in IR_HOST_LABELS and len(labels) >= ir_min_labels)
                 or RELEASE_PATH_PARTS.intersection(path.split("/"))
                 or SLUG_WIRE_NAMES.intersection(re.split(r"[-._/]", path)))
 

@@ -6,19 +6,32 @@ import re
 from typing import Optional
 from urllib.parse import urlsplit
 
-from alpharidge_ai.schema.types import WIRE_NAMES
+from alpharidge_ai.schema.types import WIRE_NAMES, official_release
 from alpharidge_ai.verify.dates import ld_nodes
 
-# The dateline a wire puts on its releases, and the wire it names.
+# The dateline a wire puts on its releases, and the wire it names; or a release's own heading.
 _DATELINE = re.compile(
     r"\((globe ?newswire|business ?wire|access ?newswire|accesswire|ein ?presswire)\)"
-    r"|\((newsfile) corp\b|/(prnewswire|globenewswire|einpresswire)/", re.I)
+    r"|\((newsfile) corp\b|/(prnewswire|globenewswire|einpresswire)[-/]|\b(for immediate release)\b",
+    re.I)
 _DATELINE_HEAD = 1500
+# Wire names a credit may carry inside a longer name ("Cision PR Newswire", "GlobeNewswire,
+# Inc."); the generic ones count only as the whole name.
+_INNER = sorted(WIRE_NAMES - {"newswire", "newsfile"}, key=len, reverse=True)
 
 
 def _wire(name: str) -> Optional[str]:
     name = re.sub(r"[^a-z]", "", name.lower()).removesuffix("corp")
-    return name if name in WIRE_NAMES else None
+    if name in WIRE_NAMES:
+        return name
+    return next((w for w in _INNER if w in name), None)
+
+
+def _host(url: str) -> str:
+    try:
+        return (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
 
 
 def wire_credit(html: str) -> Optional[str]:
@@ -28,24 +41,37 @@ def wire_credit(html: str) -> Optional[str]:
         for key in ("provider", "author", "creator"):
             got = node.get(key)
             for p in got if isinstance(got, list) else [got]:
+                if isinstance(p, str):
+                    p = {"name": p}
                 if not isinstance(p, dict):
                     continue
                 name = _wire(str(p.get("name") or ""))
                 if name:
                     return name
-                host = (urlsplit(str(p.get("url") or "")).hostname or "").lower()
-                hit = WIRE_NAMES.intersection(host.split("."))
+                hit = WIRE_NAMES.intersection(_host(str(p.get("url") or "")).split("."))
                 if hit:
                     return min(hit)
     return None
 
 
 def dateline_wire(text: Optional[str]) -> Optional[str]:
-    """The wire named by a release dateline near the top of `text`, else None."""
+    """The wire named by a release dateline near the top of `text` ("release" for a
+    release's own "For immediate release" heading), else None."""
     m = _DATELINE.search((text or "")[:_DATELINE_HEAD])
-    return _wire(next(g for g in m.groups() if g)) if m else None
+    if m is None:
+        return None
+    return "release" if m.group(m.lastindex).lower() == "for immediate release" else _wire(
+        m.group(m.lastindex))
 
 
 def page_release(html: str, text: str) -> Optional[str]:
     """The wire a fetched page is a release of, by its credit or its dateline, else None."""
     return wire_credit(html) or dateline_wire(text)
+
+
+def claim_release(claim) -> Optional[str]:
+    """What marks a claim as cited from a release without its page: a release wire's or an
+    investor-relations address, or a wire dateline in its quote."""
+    if official_release(str(claim.source_url or ""), ir_min_labels=3):
+        return "address"
+    return dateline_wire(claim.quote)

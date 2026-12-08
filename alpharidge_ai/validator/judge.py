@@ -68,7 +68,10 @@ def verdict_body(item: dict, claim: Optional[Claim], content_hash: str, answers:
         "content_hash": content_hash, "answers": answers,
         "fixed_check": {"passed": passed, "reason": reason}}
     if page is not None and item.get("kind") == "claim" and value_rules():
-        body["release"] = page_release(page.html, page.text)
+        try:
+            body["release"] = page_release(page.html, page.text)
+        except Exception:
+            body["release"] = None
     return canonical_json(body).encode("utf-8")
 
 

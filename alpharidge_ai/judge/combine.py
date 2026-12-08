@@ -9,8 +9,8 @@ from typing import Iterable, List, Optional
 from alpharidge_ai.judge.prompt import JUDGE_YES, verdict_of
 from alpharidge_ai.ledger import request_auth
 from alpharidge_ai.schema import TYPE_SPEC, parse_kind
-from alpharidge_ai.schema.types import RELEASE_UNPAID, TIER_PRICE, official_release
-from alpharidge_ai.verify.release import dateline_wire
+from alpharidge_ai.schema.types import RELEASE_UNPAID, TIER_PRICE
+from alpharidge_ai.verify.release import claim_release
 
 VERDICTS_PATH = "/judge/verdicts"
 
@@ -70,15 +70,17 @@ def value_fields(bodies: List[dict], claim, verdict: dict) -> dict:
     claim of a RELEASE_UNPAID type from a release is rejected; and `pay_tier`, the lower tier
     of the type the judge reads the page as."""
     release = (next((b["release"] for b in bodies if b.get("release")), None)
-               or ("address" if official_release(claim.source_url) else None)
-               or dateline_wire(claim.quote))
+               or claim_release(claim))
     out = {"release": release}
     if (verdict["outcome"] == "pass" and release
             and claim.event_type.value in RELEASE_UNPAID):
         out.update(outcome="reject", reason="release_source")
     ta = verdict.get("type_answer") or {}
     kind = parse_kind(ta.get("kind") or "") if ta.get("p", 0) >= JUDGE_YES else None
-    if kind is not None and kind[0] != claim.event_type:
+    # A results release reports many events: a claim on one keeps its own tier, as it keeps its
+    # own type.
+    if kind is not None and kind[0] != claim.event_type and "results" not in (
+            TYPE_SPEC[kind[0]].group, TYPE_SPEC[claim.event_type].group):
         mine, theirs = TYPE_SPEC[claim.event_type].tier, TYPE_SPEC[kind[0]].tier
         if theirs in TIER_PRICE and TIER_PRICE[theirs] < TIER_PRICE.get(mine, 0):
             out["pay_tier"] = theirs
