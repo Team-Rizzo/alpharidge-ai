@@ -75,7 +75,7 @@ def test_model_judge_passes_only_when_every_score_is_yes_never_on_failure(monkey
     assert sent[0]["state"][1].count("[[") == 1 and sent[0]["state"][1].startswith(
         "[[" + QUOTE.replace("Tuesday", "Tuesday [2026-10-13]") + "]]")
     assert sent[0]["model"] == "test/judge-model" and j.last_cost == 0.0001
-    assert rec["outcome"] == "pass" and rec["prompt_version"] == "v18"
+    assert rec["outcome"] == "pass" and rec["prompt_version"] == "v19"
     assert "model" not in rec and rec["scores"]["q0"] == 0.7
     assert "quote" not in rec and "quote_ok" not in rec
     assert ask(model_answers(q0=pick("same", same=0.5)))["outcome"] == "unclear"

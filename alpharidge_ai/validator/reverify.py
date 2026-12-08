@@ -95,7 +95,7 @@ def paid_right(item: dict, claim: Claim, received) -> bool:
     at receipt of the event date or the page's publish date, the earlier, and base the type's
     event price on the event route and the tier price × `scoop_multiple` of the confirming
     page's publish time and first trusted sighting on the scoop route (the event rate when the
-    record marks it contested)."""
+    record marks it contested), at the record's `pay_tier` when it gives one."""
     f = item.get("factors") or {}
     try:
         base, t, points = float(f["base"]), float(f["T"]), float(item["points"])
@@ -107,7 +107,7 @@ def paid_right(item: dict, claim: Claim, received) -> bool:
     expected = age_factor(claim.event_date, received, published)
     if not 0.0 <= t <= 1.0 or not math.isclose(a, expected, abs_tol=1e-6):
         return False
-    tier = getattr(TYPE_SPEC.get(claim.event_type), "tier", "")
+    tier = record.get("pay_tier") or getattr(TYPE_SPEC.get(claim.event_type), "tier", "")
     route = item.get("route")
     if route in ("event", "scoop"):
         price = event_price(tier, received) if route == "event" else TIER_PRICE.get(tier)

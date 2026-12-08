@@ -37,9 +37,15 @@ PAY_TABLES = {
     "new": {"EVENT_PAY_X": 0.25, "SCOOP_PREMIUM": 10.0, "SCOOP_MISS_DEBT_X": 1.0},
     "lead": {"EVENT_PAY_X": 0.25, "SCOOP_PREMIUM": 10.0, "SCOOP_MISS_DEBT_X": 1.0},
     "lowdebt": {"EVENT_PAY_X": 0.25, "SCOOP_PREMIUM": 10.0, "SCOOP_MISS_DEBT_X": 0.25},
+    "value": {"EVENT_PAY_X": 0.25, "SCOOP_PREMIUM": 10.0, "SCOOP_MISS_DEBT_X": 0.25},
 }
 PAY_DEFAULTS = PAY_TABLES["today"]
-LEAD_TABLES = frozenset({"lead", "lowdebt"})
+LEAD_TABLES = frozenset({"lead", "lowdebt", "value"})
+# Under a VALUE_TABLES table judges report the release wire a page credits or carries the
+# dateline of: a claim of a RELEASE_UNPAID type from a release is not paid, and a claim the
+# judge reads as a type of a lower tier is paid at that tier.
+VALUE_TABLES = frozenset({"value"})
+RELEASE_UNPAID = frozenset({"product_launch", "partnership", "breakthrough"})
 # Lead below SCOOP_LEAD_MIN_M pays the event rate, from SCOOP_LEAD_FULL_M the full premium, and in
 # between a straight line from SCOOP_LEAD_START_X to the full premium.
 SCOOP_LEAD_MIN_M, SCOOP_LEAD_FULL_M = 5, 30
@@ -179,6 +185,11 @@ def event_price(tier: str, received=None) -> Optional[float]:
     tier."""
     price = TIER_PRICE.get(tier)
     return None if price is None else price * _pay("EVENT_PAY_X", received)
+
+
+def value_rules(at=None) -> bool:
+    """The release and judged-tier rules apply to a page judged at `at` (now when None)."""
+    return pay_table(_ms(at)) in VALUE_TABLES
 
 
 def lead_pay(received) -> bool:

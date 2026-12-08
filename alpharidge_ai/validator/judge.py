@@ -21,7 +21,9 @@ from alpharidge_ai.ledger.api_client import AlpharidgeAPIError, AuthorizationErr
 from alpharidge_ai.schema import Claim, confirm_claim, judged, kind_key
 from alpharidge_ai.schema.hashing import canonical_json
 from alpharidge_ai.validator.reverify import fetch_config
+from alpharidge_ai.schema.types import value_rules
 from alpharidge_ai.verify.check import check_claim
+from alpharidge_ai.verify.release import page_release
 from alpharidge_ai.verify.dates import parse_datetime
 from alpharidge_ai.verify.fetch import Fetcher, Paced
 
@@ -57,13 +59,17 @@ def claim_of(item: dict, text: str) -> Optional[Claim]:
 
 
 def verdict_body(item: dict, claim: Optional[Claim], content_hash: str, answers: dict,
-                 passed: bool, reason: Optional[str]) -> bytes:
-    """The exact bytes posted and signed for an item."""
-    return canonical_json({
+                 passed: bool, reason: Optional[str], page=None) -> bytes:
+    """The exact bytes posted and signed for an item; under a value pay table a claim's body
+    also names the release wire its page credits or carries the dateline of, or null."""
+    body = {
         "key": item["key"], "claim_id": str(item["claim_id"]), "kind": item.get("kind"),
         "as": kind_key(claim.event_type, claim.stage) if claim is not None else None,
         "content_hash": content_hash, "answers": answers,
-        "fixed_check": {"passed": passed, "reason": reason}}).encode("utf-8")
+        "fixed_check": {"passed": passed, "reason": reason}}
+    if page is not None and item.get("kind") == "claim" and value_rules():
+        body["release"] = page_release(page.html, page.text)
+    return canonical_json(body).encode("utf-8")
 
 
 class Spend:
@@ -262,7 +268,7 @@ class JudgeWorker:
             self.fails = 0
             self.answers[seen] = answers
         reason = None if passed else (result.reason if result else "invalid_claim")
-        body = verdict_body(item, claim, page.content_hash, answers, passed, reason)
+        body = verdict_body(item, claim, page.content_hash, answers, passed, reason, page)
         try:
             status = (await self.client.post_verdict(body)).get("status")
         except AlpharidgeAPIError as e:

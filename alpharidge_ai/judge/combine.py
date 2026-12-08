@@ -6,8 +6,11 @@ from __future__ import annotations
 import json
 from typing import Iterable, List, Optional
 
-from alpharidge_ai.judge.prompt import verdict_of
+from alpharidge_ai.judge.prompt import JUDGE_YES, verdict_of
 from alpharidge_ai.ledger import request_auth
+from alpharidge_ai.schema import TYPE_SPEC, parse_kind
+from alpharidge_ai.schema.types import RELEASE_UNPAID, TIER_PRICE, official_release
+from alpharidge_ai.verify.release import dateline_wire
 
 VERDICTS_PATH = "/judge/verdicts"
 
@@ -56,6 +59,29 @@ def combined(bodies: List[dict], claim, filing: Optional[dict] = None) -> dict:
     out = verdict_of(mean_answers(judged), claim, filing)
     if not fixed_passed(bodies):
         out.update(outcome="reject", reason="fixed_check")
+    elif bodies and all("release" in b and b.get("kind") == "claim" for b in bodies):
+        out.update(value_fields(bodies, claim, out))
+    return out
+
+
+def value_fields(bodies: List[dict], claim, verdict: dict) -> dict:
+    """The release and judged-tier fields, for bodies posted under a value pay table: the wire
+    any judge's page credits, else the cited page's address or the quote's dateline; a passed
+    claim of a RELEASE_UNPAID type from a release is rejected; and `pay_tier`, the lower tier
+    of the type the judge reads the page as."""
+    release = (next((b["release"] for b in bodies if b.get("release")), None)
+               or ("address" if official_release(claim.source_url) else None)
+               or dateline_wire(claim.quote))
+    out = {"release": release}
+    if (verdict["outcome"] == "pass" and release
+            and claim.event_type.value in RELEASE_UNPAID):
+        out.update(outcome="reject", reason="release_source")
+    ta = verdict.get("type_answer") or {}
+    kind = parse_kind(ta.get("kind") or "") if ta.get("p", 0) >= JUDGE_YES else None
+    if kind is not None and kind[0] != claim.event_type:
+        mine, theirs = TYPE_SPEC[claim.event_type].tier, TYPE_SPEC[kind[0]].tier
+        if theirs in TIER_PRICE and TIER_PRICE[theirs] < TIER_PRICE.get(mine, 0):
+            out["pay_tier"] = theirs
     return out
 
 

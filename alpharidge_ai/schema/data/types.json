@@ -203,11 +203,11 @@
   "breakthrough": {
     "tier": "high", "category": "technology", "group": "breakthrough", "label": "breakthrough", "window_days": 3, "place_level": "none", "max_subjects": 2,
     "definition": "{subject} reporting a new scientific or technical result[ ({kind})]: {result}",
-    "about": "a company, university, lab or agency reporting a new scientific or technical result it achieved: a first, a record, a working demonstration, or a study or trial result",
+    "about": "a company, university, lab or agency reporting a new scientific or engineering result from its research or development: a technical first or record, a working demonstration, or a lab or clinical trial result; not a survey, poll, ranking, index or report, nor a business, sales or financial record",
     "notes": {"event": " The organisation or its researchers achieved the result, and the page reports it as achieved. A publication itself (a paper published, accepted or posted), a survey or poll, a ranking, a report or index, a customer or marketing study, an opinion, a forecast or a possible use is not this; nor is a product going on sale, a goal, a plan, a grant or a result it only expects.", "whole": " Any institution that led or co-led the work is the party, even when others took part. A person, or a paper's authors, is never the party.", "status": " A result the organisation reports as achieved is fact; an aim, a target, an expected result, a possible use, or a result the page calls possible, tentative or unconfirmed (\"may have\") is not."},
     "fields": {
       "result": {"kind": "text", "ask": "Does the page describe the result as {v} (or the same thing in other words)?"},
-      "kind": {"kind": "qualifier", "values": {"first": "a first", "record": "a record"}},
+      "kind": {"kind": "qualifier", "values": {"first": "a technical first", "record": "a technical record"}},
       "research_field": {"kind": "text", "ask": "Is the work in {v}?"},
       "value": {"text": "the measured result"},
       "journal": {"kind": "text", "ask": "Does the page say it was published in {v}?"},
